@@ -64,8 +64,6 @@ The application says, per object, whether it can move, rotate or change size, an
 - [ ] **Units:** should dimensions be shown in inches as well as centimetres? (Section 5)
 - [ ] **Steps:** does Arthrex have standard snap steps for position, rotation and size?
 - [ ] **SDK transformers:** can the Unreal Interaction SDK's grab transformers apply our constraints directly, or does the module need its own?
-- [ ] **Rotate intent name:** the core doc's mapping table uses `Manipulation.RotateMode`, while the Navigation and Guidance doc's rotate hint demonstrates `Manipulation.Rotate`. This doc uses `Manipulation.RotateMode`; the two docs' owners should settle one name.
-
 ## 3. From the Stories
 
 Both stories have all three clauses, so the benefit doesn't have to be guessed. The benefits are the most useful part: "accurately" makes precision a driver, and "match it to my space or requirements" says the limits on an object come from outside the module.

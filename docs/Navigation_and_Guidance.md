@@ -262,7 +262,7 @@ A hint appears when the user starts an activity it relates to, or when they ask 
 
 Each hint is a data asset naming the event that starts it, the event that counts as a success, and what to show. Guidance listens on the event channel for those events, so it can teach any module's interactions without that module knowing Guidance exists, and an integrator can add hints for their own modules without code. The cost is that a hint can only react to something a module announces. A module that publishes no events can't be taught.
 
-For example, the manipulation module broadcasts `RotateModeEntered` when the user switches to rotating. A "rotate an object" hint names that event as its trigger and `Rotated` as its success. Manipulation's code is unchanged.
+For example, the manipulation module broadcasts Selected when the user selects an object. A "rotate an object" hint names that event as its trigger and RotateModeEntered as its success, so it teaches how to bring up the rotation ring.
 
 ### 7.3 Ending a hint and one at a time
 
@@ -305,17 +305,17 @@ stateDiagram-v2
 
 ### 8.2 What a hint asset holds
 
-| Field                   | Example (rotate hint)                          |
-|-------------------------|------------------------------------------------|
-| Hint ID                 | `Hint.Manipulation.Rotate`                     |
-| Trigger event           | `HTUI.Event.Manipulation.RotateModeEntered`    |
-| Success event           | `HTUI.Event.Manipulation.Rotated`              |
-| Cancel event (optional) | `HTUI.Event.Manipulation.RotateModeExited`     |
-| Successes to end        | 2                                              |
-| Intent to demonstrate   | `Manipulation.Rotate`                          |
-| Text                    | "Turn your hand to rotate the object."         |
-| Highlight the object    | Yes, using the object in the trigger's payload |
-| Priority                | Used only to order waiting hints               |
+| Field                   | Example (rotate hint)                             |
+|-------------------------|---------------------------------------------------|
+| Hint ID                 | `Hint.Manipulation.Rotate`                        |
+| Trigger event           | `HTUI.Event.Manipulation.Selected`                |
+| Success event           | `HTUI.Event.Manipulation.Rotated`                 |
+| Cancel event (optional) | `HTUI.Event.Manipulation.Deselected`              |
+| Successes to end        | 2                                                 |
+| Intent to demonstrate   | `Manipulation.RotateMode`                         |
+| Text                    | "Use this gesture to bring up the rotation ring." |
+| Highlight the object    | Yes, using the object in the trigger's payload    |
+| Priority                | Used only to order waiting hints                  |
 
 ### 8.3 Intents consumed
 
