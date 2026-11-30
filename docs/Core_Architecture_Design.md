@@ -47,6 +47,7 @@ The core solves these once, so feature modules only implement their own behavior
 - Modules communicate through the event channel.
 - Gestures are swappable through mapping assets, so A/B conditions need no code changes.
 - The A/B condition is chosen before a session and stays the same for every task in it.
+- Mappings A and B are the conditions planned for the study if A/B testing goes ahead. The library supports any number of mapping assets.
 - The library stores nothing to disk. The application owns storage.
 - The library's APIs are C++ only. Blueprint exposure isn't planned.
 - The Gameplay Tag and code prefix is `HTUI`.
@@ -186,7 +187,7 @@ The TaskValidator is not part of the core and not a feature module. It sits in t
 
 It connects in four ways:
 
-- **Session setup.** It reads the active condition's name from the router, so every result is labelled A or B automatically.
+- **Session setup.** It reads the active condition's name from the router, so every result is labelled with its condition automatically.
 - **Task definitions as data.** Each task names the event that starts it and the event that ends it, plus any events to count along the way, such as re-grabs.
 - **Measuring from events.** It listens for each task's start and end events and keeps every metric internally, such as time to success, error counts, and cancelled intents as a sign of tracking trouble. Modules never compute or report metrics. They just announce what happened.
 - **Its own output and controls.** It writes its own results file (JSON, built from the same structs). The administrator's controls, such as starting a task, noting an intervention and ending a session, are its own keyboard input on the PC, not library intents, so they can't collide with participant gestures.
@@ -535,7 +536,7 @@ The core is its own epic, separate from the feature modules, and is built first 
 - [ ] Given a tracked hand, then `GetAimPose` returns the SDK's far-field pointer pose for that hand.
 - [ ] Given an untracked hand, then `GetAimPose` returns false.
 
-**CORE-5. Choose the mapping before a session.** As a study administrator, I want to pick mapping A or B before a session, so that both conditions run without a rebuild.
+**CORE-5. Choose the mapping before a session.** As a study administrator, I want to pick mapping such as A or B before a session, so that both conditions run without a rebuild.
 
 - [ ] Given mapping B is selected at session start, then every intent in the session resolves through mapping B.
 - [ ] The mapping can't change mid-session.
