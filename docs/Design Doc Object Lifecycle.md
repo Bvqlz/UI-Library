@@ -49,6 +49,7 @@ This doc designs the **Object Lifecycle** feature module (`HTUIObjects`): how an
 - Users are mostly surgeons new to VR, so being easy to discover and hard to get wrong matters more than speed.
 - One person edits the room at a time.
 - Every catalog entry has an id, a display name, a thumbnail and an actor class.
+- Object ids last for one session. They aren't saved with the room.
 
 ### 2.3 Open questions
 
@@ -56,6 +57,7 @@ This doc designs the **Object Lifecycle** feature module (`HTUIObjects`): how an
 - [ ] Should the Confirm/Cancel panel sit near the object instead of in front of the user?
 - [ ] Should the undo history live in the core or in this module? (Section 3.5)
 - [ ] Is Redo needed?
+- [ ] How do listeners of `Placed` get the spawned actor, now that `SpawnObject` doesn't return it? (Section 6.4)
 
 ## 3. Approach
 
@@ -65,7 +67,9 @@ The module never decides what an object is or where it may go. The application i
 
 The interface keeps *checking* separate from *spawning*. `CheckPlacement` has no side effects and runs while the user drags, so feedback is live. `SpawnObject` runs once, on confirm, and can still fail if the room changed since the last check.
 
-For example, An application rejects a placement that overlaps a wall, with the reason "Overlaps the wall." A showroom app might accept anything on the floor. The module behaves the same in both.
+For example, an application rejects a placement that overlaps a wall, with the reason "Overlaps the wall." A showroom app might accept anything on the floor. The module behaves the same in both.
+
+The application's host registers itself with the module's object subsystem, one host per world. The module, not the host, assigns object ids and passes the new id to `SpawnObject`, so every app gets unique ids without writing that logic itself.
 
 ### 3.2 Drag a preview, then confirm on a separate panel
 
@@ -93,7 +97,8 @@ Because the last action can come from any feature module, the history can't live
 
 ### 4.1 Components
 
-- **Object lifecycle component** (on the user's pawn): runs the placement and removal flows, calls the host, pushes undo commands and publishes events. It is the only part with logic.
+- **Object subsystem** (`UHTUIObjectSubsystem`, one per world): holds the registered host, reads and checks its catalog, assigns object ids, and is the only path to the host for checks, spawns, removals and restores.
+- **Object lifecycle component** (on the user's pawn): runs the placement and removal flows, calls the object subsystem, pushes undo commands and publishes events. Together with the subsystem, it holds all of the module's logic.
 - **Host interface** (`IHTUIObjectHost`, implemented by the application): catalog, placement checks, spawn, remove, restore.
 - **Presenters:** the catalog panel (title and image per entry), the preview ghost (a valid look, an invalid look, and the host's reason as text), and the Confirm/Cancel panel shared by placement and removal. They hold no logic, so an app can restyle them.
 - **Remove action:** an item in the selected object's context menu that fires `Object.Remove`.
@@ -178,7 +183,7 @@ These use the suggested mapping A from Section 4.2.
 2. They poke the "Instrument cart" entry. A preview appears where their aim ray meets the floor, and the Confirm/Cancel panel appears in front of them. `PreviewStarted` is broadcast.
 3. They pinch the preview and point at the floor beside the operating table. The preview follows the ray; each time it moves far enough, the module calls `CheckPlacement`. The host reports valid, so the preview shows green.
 4. They release. The preview stays, and `PreviewDragged` is broadcast.
-5. They poke the green check. The host spawns the cart and returns its id; the module pushes a place command into the undo history and broadcasts `Placed`.
+5. They poke the green check. The module assigns the cart an id and the host spawns it; the module pushes a place command into the undo history and broadcasts `Placed`.
 6. The cart is in the room, not selected. Selecting it works like any other object.
 
 ### 5.2 Dragging into a wall
@@ -217,16 +222,26 @@ If the spot were still occupied, the remove command checks the placement first. 
 ### 5.7 The same item placed twice
 
 1. The user places two instrument carts from the same catalog entry.
-2. The host gives each its own object id on spawn; both share the catalog id.
+2. The module gives each its own object id before the host spawns it; both share the catalog id.
 3. Removal, undo and every event use the object id, so the two carts are never confused.
 
 ## 6. API
 
-Sketches only; names use the placeholder `HTUI` prefix.
+Sections 6.1 and 6.2 match the built code (OBJ-1). Sections 6.3 to 6.5 are sketches for the later stories.
 
 ### 6.1 Host interface
 
 ```cpp
+// One placed object's id. Assigned by the module; 0 means "none".
+USTRUCT() struct FHTUIObjectId
+{
+    GENERATED_BODY()
+    bool IsValid() const;              // Value > 0
+    FString ToString() const;          // "Object 3"
+private:
+    UPROPERTY() int32 Value = 0;
+};
+
 USTRUCT() struct FHTUICatalogEntry
 {
     GENERATED_BODY()
@@ -248,14 +263,15 @@ USTRUCT() struct FHTUIPlacementCheck
 USTRUCT() struct FHTUIRemovedObjectState
 {
     GENERATED_BODY()
-    UPROPERTY() FGuid ObjectId;
+    UPROPERTY() FHTUIObjectId ObjectId;
     UPROPERTY() FName CatalogId;
     UPROPERTY() FTransform Transform;
-    UPROPERTY() TMap<FName, FString> HostData;   // anything else the host needs
 };
 
-// Implemented by the application.
-UINTERFACE() class UHTUIObjectHost : public UInterface { GENERATED_BODY() };
+// Implemented by the application, in C++ only.
+UINTERFACE(MinimalAPI, meta = (CannotImplementInterfaceInBlueprint))
+class UHTUIObjectHost : public UInterface { GENERATED_BODY() };
+
 class HTUIOBJECTS_API IHTUIObjectHost
 {
     GENERATED_BODY()
@@ -265,16 +281,41 @@ public:
     // No side effects; called while dragging.
     virtual FHTUIPlacementCheck CheckPlacement(FName CatalogId, const FTransform& Proposed) const = 0;
 
-    // Called once on confirm; may still fail. Assigns a unique ObjectId.
-    virtual FHTUIPlacementCheck SpawnObject(FName CatalogId, const FTransform& Final,
-                                            FGuid& OutObjectId, AActor*& OutActor) = 0;
+    // Called once on confirm, with the id the module chose. May still fail.
+    virtual FHTUIPlacementCheck SpawnObject(FHTUIObjectId ObjectId, FName CatalogId, const FTransform& Transform) = 0;
 
-    virtual bool RemoveObject(FGuid ObjectId, FHTUIRemovedObjectState& OutState) = 0;
+    virtual bool RemoveObject(FHTUIObjectId ObjectId, FHTUIRemovedObjectState& OutState) = 0;
+
+    // Brings the object back with its old id. May fail if the spot is now taken.
     virtual FHTUIPlacementCheck RestoreObject(const FHTUIRemovedObjectState& State) = 0;
 };
 ```
 
-### 6.2 Lifecycle component
+### 6.2 Object subsystem
+
+```cpp
+// One per world. The module's only path to the host.
+UCLASS() class HTUIOBJECTS_API UHTUIObjectSubsystem : public UWorldSubsystem
+{
+    GENERATED_BODY()
+public:
+    bool SetHost(TScriptInterface<IHTUIObjectHost> Host);   // one host at a time; reads the catalog
+    void ClearHost(const UObject* HostObject);
+    bool HasHost() const;
+
+    const TArray<FHTUICatalogEntry>& GetCatalog() const;    // broken or duplicate entries skipped
+    const FHTUICatalogEntry* FindCatalogEntry(FName CatalogId) const;
+
+    FHTUIPlacementCheck CheckPlacement(FName CatalogId, const FTransform& Proposed) const;
+    FHTUIPlacementCheck PlaceObject(FName CatalogId, const FTransform& Transform, FHTUIObjectId& OutObjectId);
+    bool RemoveObject(FHTUIObjectId ObjectId, FHTUIRemovedObjectState& OutState);
+    FHTUIPlacementCheck RestoreObject(const FHTUIRemovedObjectState& State);
+};
+```
+
+`PlaceObject` always checks first, then assigns the next id and asks the host to spawn. Ids are never reused within a session, even when a spawn fails. With no host registered, every call fails with a reason instead of crashing.
+
+### 6.3 Lifecycle component
 
 ```cpp
 UENUM() enum class EHTUILifecycleState : uint8
@@ -287,15 +328,14 @@ UCLASS() class HTUIOBJECTS_API UHTUIObjectLifecycleComponent : public UActorComp
 {
     GENERATED_BODY()
 public:
-    void SetHost(TScriptInterface<IHTUIObjectHost> Host);
-    void SetSettings(UHTUIObjectSettings* Settings);
+    void SetSettings(UHTUIObjectSettings* Settings);   // the host is found through the object subsystem
 
     // Requests from the application; intents arrive through the core.
     void OpenCatalog();
     FGuid BeginPlacement(FName CatalogId);      // returns the request ID
     void ConfirmPlacement();
     void CancelPlacement();
-    FGuid RequestRemove(FGuid ObjectId);
+    FGuid RequestRemove(FHTUIObjectId ObjectId);
 
     EHTUILifecycleState GetState() const;
 
@@ -308,15 +348,15 @@ private:
 
 The application can drive placement directly through these functions, for example a desktop "add cart" button calling `BeginPlacement("Cart")`, without any gesture.
 
-### 6.3 Event payloads
+### 6.4 Event payloads
 
 ```cpp
 USTRUCT() struct FObjectPlacedMessage
 {
     GENERATED_BODY()
     UPROPERTY() FHTUIEventHeader Header;
-    UPROPERTY() TObjectPtr<AActor> Object;
-    UPROPERTY() FGuid ObjectId;
+    UPROPERTY() TObjectPtr<AActor> Object;     // open: SpawnObject no longer returns the actor
+    UPROPERTY() FHTUIObjectId ObjectId;
     UPROPERTY() FName CatalogId;
     UPROPERTY() FTransform Placement;
     UPROPERTY() bool bValidPlacement = true;
@@ -326,7 +366,7 @@ USTRUCT() struct FObjectRemovedMessage
 {
     GENERATED_BODY()
     UPROPERTY() FHTUIEventHeader Header;
-    UPROPERTY() FGuid ObjectId;
+    UPROPERTY() FHTUIObjectId ObjectId;
     UPROPERTY() FName CatalogId;
     UPROPERTY() FTransform LastTransform;
 };
@@ -335,7 +375,7 @@ USTRUCT() struct FObjectRemovedMessage
 // PlacementRejected, RemoveRequested, RemoveCancelled, Restored follow the same pattern.
 ```
 
-### 6.4 Undo history (proposed core addition)
+### 6.5 Undo history (proposed core addition)
 
 ```cpp
 // One command per completed action. Pushed by the module that did it.
@@ -374,9 +414,13 @@ This module's two commands: undoing a place calls `RemoveObject`; undoing a remo
 
 **OBJ-1: Host interface and sample catalog.** As a developer, I want to supply my own catalog and placement rules, so that the module works in my app without library changes.
 
-- [ ] Given a host that implements `IHTUIObjectHost`, then the module reads its catalog and calls only that interface for checks, spawns and removals.
-- [ ] The sample app's host provides three catalog entries and rejects placements outside the room or overlapping another object.
-- [ ] No file in `HTUIObjects` includes any specific application header.
+- [x] The module defines a host interface (`IHTUIObjectHost`) that the app implements: it provides the catalog, checks a proposed placement without side effects and says whether it's valid and why, and spawns, removes and restores objects.
+- [x] The module reads its catalog and does all checks, spawns and removals only through the host interface.
+- [x] Each catalog entry has an id, a display name, a thumbnail and an actor class.
+- [x] Placing the same entry twice gives two different object ids.
+- [x] The module holds no application types: no file includes an application header, and its build file depends only on the core.
+- [x] The sample app provides a host with three catalog entries that rejects placements outside the room or overlapping another object.
+- [x] Automated tests cover the above (`HTUI.Objects.*` and `Sample.ObjectHost.*`).
 
 **OBJ-2: Browse and choose from the catalog.** As a user, I want to see what I can add, so that I can pick the right object.
 
@@ -425,7 +469,9 @@ Most of the module can be tested without a headset, with injected intents and a 
 - Placement checks: called only when the preview moves past the threshold; invalid disables Confirm (OBJ-3)
 - Host refusal at commit: no object, no history entry, `PlacementRejected` (OBJ-4)
 - History commands: place then undo removes; remove then undo restores the same id and transform; a refused restore stays on top (OBJ-7)
+- Host routing (OBJ-1, built as `HTUI.Objects.*`): the catalog comes from the host and broken entries are skipped; checks are decided by the host and change nothing; placing checks first, then spawns through the host; a refused placement creates nothing; remove and restore go through the host; only one host at a time
 - Unique ids: the same catalog entry placed twice yields two object ids (OBJ-1)
+- Sample host (OBJ-1, built as `Sample.ObjectHost.*`): three entries; clear spots accepted; outside the room or overlapping refused; checks change nothing; remove then restore keeps the id and transform
 
 **Integration tests** (a test level, injected intents):
 
@@ -438,7 +484,7 @@ Most of the module can be tested without a headset, with injected intents and a 
 
 **Build checks** (CI):
 
-- `HTUIObjects` builds with only `HTUICore` as a library dependency
+- `HTUIObjects` builds with only `HTUICore` as a library dependency, and none of its files include an application header (checked by the `HTUI.Objects.Isolation` test)
 
 **In-headset checks:**
 
