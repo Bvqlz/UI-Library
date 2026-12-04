@@ -18,6 +18,7 @@
 /Plugins/*
 !/Plugins/HandTrackingTools/
 !/Plugins/TaskValidator/
+!/Plugins/HTUI/
 /Plugins/*/Binaries/
 /Plugins/*/Intermediate/
 /MetaXRInteraction/

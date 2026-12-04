@@ -157,6 +157,9 @@ The event channel is Epic's Gameplay Message Router, wrapped by a thin core subs
 
 - Listeners must not depend on the order they're called in (Section 3.2).
 - A listener may broadcast another event, up to a fixed depth, so a loop can't run forever.
+- Listeners receive only the exact tag they listen on. Listening to a parent tag and hearing its children is a Gameplay Message Router feature that GMP may not offer the same way.
+- A broadcast only reaches listeners in the same world. The Router is shared across a game instance, so the wrapper filters by world.
+- A listener whose owning object is destroyed is skipped and removed. Objects are often destroyed without unlistening during normal teardown so this is logged at verbose level rather than as an error.
 - A console command shows the last events with their payloads, to make the flow traceable.
 - Wrapping the Router means it could be replaced later without touching any module.
 
@@ -415,6 +418,9 @@ Every event payload is a struct that begins with the shared header, so any liste
 
 - Payload structs are named `F<Module><Event>Message`, and tags follow `HTUI.Event.<Module>.<PastTenseVerb>`. Tags are in past tense because events describe something that already happened. Requests are API calls, not events.
 - Every payload's first field is `FHTUIEventHeader Header`, which holds the time, source module, hand and request ID.
+- The event channel fills in the header's time when an event is broadcast so a module can't send a missing or stale time.
+- A payload whose header has no source module is still delivered with a warning. The source module only helps with tracing so a missing one shouldn't stop listeners from reacting to the event. Mistakes that would make delivery wrong such as an invalid tag or the wrong payload type are refused instead.
+- Only tags that follow this naming are accepted. Broadcasting or listening on the empty tag, the bare `HTUI.Event` root, or a tag outside `HTUI.Event` logs an error and delivers nothing.
 - The request ID ties an outcome to the request that caused it.
 - Once other modules listen to an event, its payload only gains new fields. Existing fields are never renamed or removed, so listeners written against the old payload keep working.
 - Each module owns the events it publishes and lists them in its design doc. The shared tag list lives in the core, and changes are reviewed by another module's owner.
