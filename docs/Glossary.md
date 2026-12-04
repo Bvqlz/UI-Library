@@ -20,14 +20,19 @@
 
 These are defined in full in the module design docs. The summaries here show where they fit in the scenario.
 
-### Object lifecycle
+### Object lifecycle (`HTUIObjects`)
+
+Terms from the Object Lifecycle module. Full definitions are in `Design Doc Object Lifecycle.md`.
 
 | Term | Meaning | Example |
 | --- | --- | --- |
 | Host | The application's implementation of the host interface. It supplies the catalog, checks whether a placement is allowed, and spawns, removes and restores objects. The library never decides these itself. | The room planner's host refuses to place the lamp inside a wall and gives the reason shown on the preview. |
+| Host interface | The contract every host implements, `IHTUIObjectHost`: get the catalog, check a placement, spawn, remove and restore. It holds no logic, only the list of functions. | The sample app and the room planner each write their own host against the same interface, and the module works with both unchanged. |
+| Object subsystem | The module's entry point, `UHTUIObjectSubsystem`, one per world. The host registers with it, and it reads the catalog, assigns object IDs and passes every check, spawn, removal and restore to the host. | The room planner's host registers when the level starts, and from then on every placement goes through the object subsystem. |
+| Placement check | The host's answer to "can this object go here?": valid or not, plus a reason the user can read. Checking never changes the room, so it can run every frame while dragging. | Dragging the lamp into a wall returns "not valid: Overlaps the wall." and nothing is spawned. |
 | Catalog entry | One item the user can add, with its catalog ID, display name, thumbnail and the actor to spawn. | The "Floor lamp" entry, with its picture and the lamp actor. |
 | Catalog ID | The name of a catalog entry, shared by every object spawned from it. | Every lamp placed from the "Floor lamp" entry has the catalog ID `FloorLamp`. |
-| Object ID | The unique ID of one placed object, assigned when it's spawned and stable for the session. Removal, undo and every event use it. | The user places two lamps. Both have the catalog ID `FloorLamp`, but each has its own object ID, so removing one never affects the other. |
+| Object ID | The unique ID of one placed object, assigned by the module when it's placed and stable for the session. Removal, undo and every event use it. | The user places two lamps. Both have the catalog ID `FloorLamp`, but each has its own object ID, so removing one never affects the other. |
 
 ### Manipulation
 

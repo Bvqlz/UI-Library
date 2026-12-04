@@ -14,6 +14,11 @@
 			"Name": "HTUICore",
 			"Type": "Runtime",
 			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "HTUIObjects",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
 		}
 	],
 	"Plugins": [
@@ -23,3 +28,4 @@
 		}
 	]
 }
+

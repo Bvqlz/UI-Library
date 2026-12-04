@@ -25,6 +25,10 @@
 			"Enabled": true
 		},
 		{
+			"Name": "HTUI",
+			"Enabled": true
+		},
+		{
 			"Name": "OculusXR",
 			"Enabled": true,
 			"SupportedTargetPlatforms": [
