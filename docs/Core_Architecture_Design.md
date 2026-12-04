@@ -526,6 +526,8 @@ The core is its own epic, separate from the feature modules, and is built first 
 - [ ] Given an SDK select, unselect or cancel, then the bridge reports the named gesture as started, completed or cancelled.
 - [ ] Only the core module includes Interaction SDK input headers.
 
+*As built:* `UHTUIGestureBridge` (a world subsystem) is the single point gestures pass through: sources call `ReportGesture`, and `OnGesture()` is where the intent router will listen. Sources derive from `UHTUIGestureSource` and plug in with `AddSource` or the bridge's `DefaultSourceClasses` config, so the pose and poke sources of CORE-7 need no bridge change. The built-in `UHTUIIsdkPointerSource` (in `HTUICore/Private/Sources`, the only file that includes SDK input headers) binds to every `IIsdkIPointable`, names the gesture from a `HTUIGesture.<Name>` tag or the interactable's class (`Ray`, `Poke`, `Grab`), and reads the hand from the interactor. `FHTUIGestureLifecycle` gives every source the started → completed | cancelled rule, so a cancelled gesture can't complete. Tests: `HTUI.Core.GestureBridge` and `HTUI.Core.GestureBridge.Isolation`.
+
 **CORE-3. Fire intents from a mapping.** As a module author, I want to bind to intents, so that gestures can change without changing my code.
 
 - [ ] Given a mapping binds `Pinch` to `Object.Grab`, when a pinch completes, then subscribers to that intent receive a completed intent.

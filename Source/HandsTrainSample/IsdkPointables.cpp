@@ -7,6 +7,7 @@ LICENSE file in the root directory of this source tree.
 */
 
 #include "IsdkPointables.h"
+#include "HTUIGestureNames.h"
 #include "Components/ActorComponent.h"
 #include "GameFramework/Actor.h"
 
@@ -41,23 +42,7 @@ UActorComponent* IsdkPointables::SourceOf(const FIsdkInteractionPointerEvent& Po
 
 FName IsdkPointables::MethodOf(const UObject* Interactable)
 {
-	if (!Interactable)
-	{
-		return NAME_None;
-	}
-
-	// Use the native class, so a Blueprint subclass of IsdkRayInteractable still reads as Ray
-	const UClass* Class = Interactable->GetClass();
-	while (Class && !Class->HasAnyClassFlags(CLASS_Native))
-	{
-		Class = Class->GetSuperClass();
-	}
-
-	// IsdkPokeInteractable -> Poke, IsdkRayInteractable -> Ray, IsdkGrabbableComponent -> Grab
-	FString Name = Class ? Class->GetName() : FString();
-	Name.RemoveFromStart(TEXT("Isdk"));
-	Name.RemoveFromEnd(TEXT("Component"));
-	Name.RemoveFromEnd(TEXT("Interactable"));
-	Name.RemoveFromEnd(TEXT("bable")); // Grabbable -> Grab
-	return Name.IsEmpty() ? NAME_None : FName(*Name);
+	// The HTUI core's gesture bridge names pointer gestures by the same rule, so the validator's method
+	// and the library's gesture name for one interaction match (IsdkRayInteractable -> Ray, ...).
+	return HTUIGestureNames::FromClass(Interactable);
 }
