@@ -23,6 +23,10 @@ public class HandsTrainSample : ModuleRules
         // Only code in this module (the validator bridge and the sample's own tasks) connects them.
         PublicDependencyModuleNames.AddRange(new string[] { "HandTrackingTools", "TaskValidator" });
 
+        // The HTUI library. The sample is an application, so it may depend on library modules;
+        // they never depend on it. ObjectLifecycle/SampleObjectHost implements HTUIObjects' host.
+        PublicDependencyModuleNames.AddRange(new string[] { "HTUIObjects" });
+
         // Meta XR Interaction SDK (installed per machine at Plugins/MetaXRInteraction, see README.md).
         // OculusInteraction: interactables and pointer events. The validator bridge counts their Select events.
         // OculusInteractionPrebuilts: ready-made pieces, such as the rounded poke buttons on the controller box.

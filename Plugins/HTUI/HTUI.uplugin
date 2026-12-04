@@ -1,0 +1,24 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "0.1.0",
+	"FriendlyName": "HTUI Hand Tracking UI Library",
+	"Description": "Hand-tracking UI library: a small core plus one module per feature. Feature modules depend only on the core.",
+	"Category": "Input",
+	"CreatedBy": "Hand Tracking UI Library team",
+	"CanContainContent": false,
+	"EnabledByDefault": true,
+	"Installed": false,
+	"Modules": [
+		{
+			"Name": "HTUICore",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "HTUIObjects",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	]
+}
