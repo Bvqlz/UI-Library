@@ -25,7 +25,8 @@ public class HandsTrainSample : ModuleRules
 
         // The HTUI library. The sample is an application, so it may depend on library modules;
         // they never depend on it. ObjectLifecycle/SampleObjectHost implements HTUIObjects' host.
-        PublicDependencyModuleNames.AddRange(new string[] { "HTUIObjects" });
+        // HTUICore: IsdkPointables uses the core's gesture naming rule.
+        PublicDependencyModuleNames.AddRange(new string[] { "HTUICore", "HTUIObjects" });
 
         // Meta XR Interaction SDK (installed per machine at Plugins/MetaXRInteraction, see README.md).
         // OculusInteraction: interactables and pointer events. The validator bridge counts their Select events.
